@@ -55,6 +55,7 @@ class MutantProcess
         private readonly Process $process,
         private readonly Mutant $mutant,
         private readonly MutantExecutionResultFactory $mutantExecutionResultFactory,
+        private readonly ?MutantApplicationReceipt $applicationReceipt = null,
     ) {
     }
 
@@ -90,6 +91,8 @@ class MutantProcess
 
     public function getMutantExecutionResult(): MutantExecutionResult
     {
+        $this->applicationReceipt?->verify();
+
         // todo [phpstan-integration] cache it
         return $this->mutantExecutionResultFactory->createFromProcess($this);
     }

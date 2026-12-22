@@ -40,9 +40,11 @@ use Infection\Configuration\Configuration;
 use Infection\Mutant\Mutant;
 use Infection\Mutant\TestFrameworkMutantExecutionResultFactory;
 use Infection\Process\DryRunProcess;
+use Infection\Process\MutantApplicationReceipt;
 use Infection\Process\MutantProcess;
 use Infection\Process\MutantProcessContainer;
 use Infection\TestFramework\Contracts\ShellCommandRunner;
+use function getenv;
 use function min;
 use Symfony\Component\Process\Process;
 
@@ -74,6 +76,14 @@ class MutantProcessContainerFactory
         // getNominalTestExecutionTime() returns the time the test-suite requires to run the test, excluding process creation and test-framework bootstrapping.
         $timeout = min(self::TEST_FRAMEWORK_BOOTSTRAP_THRESHOLD + (self::TIMEOUT_FACTOR * $mutant->getMutation()->getNominalTestExecutionTime()), $this->timeout);
 
+        $adapterBootstrap = getenv('INFECTION_MUTANT_ADAPTER_BOOTSTRAP');
+        $receipt = null;
+        if ($adapterBootstrap !== false && $adapterBootstrap !== '') {
+            if ($testFrameworkAdapter->getName() !== 'PHPUnit') {
+                throw new \RuntimeException('The experimental mutant adapter hook supports PHPUnit only.');
+            }
+            $receipt = MutantApplicationReceipt::create();
+        }
         $process = new Process(
             command: $testFrameworkAdapter->getMutantCommandLine(
                 $mutant->getTests(),
@@ -82,7 +92,7 @@ class MutantProcessContainerFactory
                 $mutant->getMutation()->getOriginalFilePath(),
                 $testFrameworkExtraOptions,
             ),
-            env: ['SHELL_VERBOSITY' => ShellCommandRunner::DEFAULT_SHELL_VERBOSITY],
+            env: ['SHELL_VERBOSITY' => ShellCommandRunner::DEFAULT_SHELL_VERBOSITY] + ($receipt === null ? [] : ['INFECTION_MUTANT_RECEIPT' => $receipt->path()]),
             timeout: $timeout,
         );
 
@@ -95,6 +105,7 @@ class MutantProcessContainerFactory
                 $process,
                 $mutant,
                 new TestFrameworkMutantExecutionResultFactory($testFrameworkAdapter),
+                $receipt,
             ),
             $this->lazyMutantProcessCreators,
         );

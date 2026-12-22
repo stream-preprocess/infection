@@ -44,6 +44,9 @@ use Infection\TestFramework\PhpUnit\Config\XmlConfigurationManipulator;
 use Infection\TestFramework\Tracing\TestRunOrderResolver;
 use Infection\TestFramework\XML\SafeDOMXPath;
 use Phar;
+use function getenv;
+use function is_file;
+use function var_export;
 use function sprintf;
 use function str_replace;
 use function str_starts_with;
@@ -143,6 +146,33 @@ final class MutationConfigBuilder
         string $mutantFilePath,
         string $originalAutoloadFile,
     ): string {
+        $adapterBootstrap = getenv('INFECTION_MUTANT_ADAPTER_BOOTSTRAP');
+        if ($adapterBootstrap !== false && $adapterBootstrap !== '') {
+            if (!is_file($adapterBootstrap)) {
+                throw new \RuntimeException('Mutant adapter bootstrap does not exist: ' . $adapterBootstrap);
+            }
+
+            return sprintf(
+                <<<'PHP'
+                    <?php
+                    $infectionAdapter = require %s;
+                    if (!is_callable($infectionAdapter)) {
+                        throw new \RuntimeException('Mutant adapter bootstrap must return a callable.');
+                    }
+                    $infectionReceipt = getenv('INFECTION_MUTANT_RECEIPT');
+                    if ($infectionReceipt === false || $infectionReceipt === '') {
+                        throw new \RuntimeException('Mutant application receipt is missing.');
+                    }
+                    $infectionAdapter(%s, %s, $infectionReceipt);
+                    require_once %s;
+
+                    PHP,
+                var_export($adapterBootstrap, true),
+                var_export($originalFilePath, true),
+                var_export($mutantFilePath, true),
+                var_export($originalAutoloadFile, true),
+            );
+        }
         $interceptorPath = IncludeInterceptor::LOCATION;
 
         return sprintf(
