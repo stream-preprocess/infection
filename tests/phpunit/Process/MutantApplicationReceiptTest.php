@@ -45,6 +45,24 @@ final class MutantApplicationReceiptTest extends TestCase
         $receipt->verify();
     }
 
+    public function test_preload_receipt_reports_specific_reason(): void
+    {
+        $receipt = MutantApplicationReceipt::create();
+        file_put_contents($receipt->path(), 'unverified:opcache-preload');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Mutant application was not verified: OPcache preload is configured; mutation results are invalid.');
+        $receipt->verify();
+    }
+
+    public function test_partial_preload_receipt_is_rejected_without_preload_diagnosis(): void
+    {
+        $receipt = MutantApplicationReceipt::create();
+        file_put_contents($receipt->path(), 'unverified:opcache');
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Mutant application was not verified; mutation results are invalid.');
+        $receipt->verify();
+    }
+
     public function test_invalid_receipt_is_rejected(): void
     {
         $receipt = MutantApplicationReceipt::create();

@@ -44,7 +44,11 @@ final class MutantApplicationReceipt
         if ($this->verified) {
             return;
         }
-        if (!is_file($this->path) || file_get_contents($this->path) !== 'applied') {
+        $result = is_file($this->path) ? file_get_contents($this->path) : false;
+        if ($result === 'unverified:opcache-preload') {
+            throw new RuntimeException('Mutant application was not verified: OPcache preload is configured; mutation results are invalid.');
+        }
+        if ($result !== 'applied') {
             throw new RuntimeException('Mutant application was not verified; mutation results are invalid.');
         }
         $this->verified = true;
